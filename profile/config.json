@@ -1,0 +1,150 @@
+{
+  "username": "thduy190426",
+  "shortName": "HOANGDUY",
+  "fullName": "Tran Hoang Duy",
+  "role": "IT Student at PTIT · Full-Stack Developer",
+  "location": "Ho Chi Minh City, Vietnam",
+  "photo": {
+    "path": "profile/avatar.jpg",
+    "crop": {
+      "left": 0.16,
+      "top": 0.22,
+      "size": 0.66
+    }
+  },
+  "about": [
+    {
+      "message": "feat: building InboxSystemManagement & animated SVG profile",
+      "date": "today",
+      "ref": "HEAD -> main"
+    },
+    {
+      "message": "chore: deepening Java, Python, and MySQL fundamentals",
+      "date": "this week"
+    },
+    {
+      "message": "feat: shipped DriverBooster-Fake and CaesarChatTransfer",
+      "date": "last month"
+    },
+    {
+      "message": "init: started IT journey at PTIT in Vietnam",
+      "date": "2024"
+    }
+  ],
+  "stack": [
+    { "name": "C", "icon": "c" },
+    { "name": "C++", "icon": "cplusplus" },
+    { "name": "C#", "icon": "csharp" },
+    { "name": "Java", "icon": "openjdk" },
+    { "name": "Python", "icon": "python" },
+    { "name": "JavaScript", "icon": "javascript" },
+    { "name": "TypeScript", "icon": "typescript" },
+    { "name": "HTML5", "icon": "html5" },
+    { "name": "CSS3", "icon": "css" },
+    { "name": "React", "icon": "react" },
+    { "name": "Tailwind", "icon": "tailwindcss" },
+    { "name": "Node.js", "icon": "nodedotjs" },
+    { "name": "MySQL", "icon": "mysql" },
+    { "name": "Git", "icon": "git" },
+    { "name": "VS Code", "icon": "vscode" },
+    { "name": "Figma", "icon": "figma" }
+  ],
+  "projects": [
+    {
+      "id": "project-1",
+      "name": "DriverBooster-Fake",
+      "url": "https://github.com/thduy190426/DriverBooster-Fake",
+      "description": "The desktop application allows users to protect their screen activity from existing screen-recording applications.",
+      "language": "C#",
+      "tags": ["desktop-app", "stream", "desktop-application"]
+    },
+    {
+      "id": "project-2",
+      "name": "CaesarChatTransfer_Project",
+      "url": "https://github.com/thduy190426/CaesarChatTransfer_Project",
+      "description": "Java client-server app for TCP messaging, chunked file transfers, and Caesar cipher demos.",
+      "language": "Java",
+      "tags": ["TCP Sockets", "Swing", "MySQL"]
+    },
+    {
+      "id": "project-3",
+      "name": "InboxSystemManagement",
+      "url": "https://github.com/thduy190426/InboxSystemManagement",
+      "description": "Full-stack real-time messaging platform with E2EE, stories, notifications, and admin tools.",
+      "language": "TypeScript",
+      "tags": ["React", "Node.js", "Socket.IO"]
+    },
+    {
+      "id": "project-4",
+      "name": "thduy190426",
+      "url": "https://github.com/thduy190426/thduy190426",
+      "description": "Automated GitHub profile built from pure CSS-animated contribution-square SVG cards.",
+      "language": "JavaScript",
+      "tags": ["SVG", "Node.js", "Actions"]
+    }
+  ],
+  "links": [
+    {
+      "id": "instagram",
+      "label": "Instagram",
+      "handle": "@thduy.1904",
+      "url": "https://www.instagram.com/thduy.1904/",
+      "icon": "instagram"
+    },
+    {
+      "id": "github",
+      "label": "GitHub",
+      "handle": "@thduy190426",
+      "url": "https://github.com/thduy190426",
+      "icon": "github"
+    },
+    {
+      "id": "linkedin",
+      "label": "LinkedIn",
+      "handle": "in/tranhoangduy2006",
+      "url": "https://www.linkedin.com/in/tranhoangduy2006/",
+      "icon": "linkedin"
+    },
+    {
+      "id": "email",
+      "label": "Email",
+      "handle": "duyhoangtran2006",
+      "url": "mailto:duyhoangtran2006@gmail.com",
+      "icon": "email"
+    }
+  ],
+  "colors": {
+    "light": {
+      "card": "#FBF3EC",
+      "border": "#EAD3CC",
+      "text": "#1E0B0C",
+      "secondary": "#7A5E5A",
+      "squares": ["#F1E2DD", "#F7C6BF", "#F08A80", "#E1141A", "#9A0B10"],
+      "faceShades": [
+        "#F6D5CE",
+        "#F3B2A8",
+        "#EC847A",
+        "#E1141A",
+        "#B90E14",
+        "#84090E",
+        "#480508"
+      ]
+    },
+    "dark": {
+      "card": "#140A0B",
+      "border": "#2E1A1C",
+      "text": "#FBF3EC",
+      "secondary": "#A98F8B",
+      "squares": ["#24100F", "#5A0D12", "#9A1218", "#E1141A", "#FF5A5E"],
+      "faceShades": [
+        "#32070B",
+        "#5C0C12",
+        "#941219",
+        "#CF171E",
+        "#F24348",
+        "#FF7E82",
+        "#FFC4C6"
+      ]
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "thduy190426-profile",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Animated contribution-graph SVG profile cards and README generator for @thduy190426",
+  "scripts": {
+    "fetch": "node profile/fetch.mjs",
+    "render": "node profile/render.mjs",
+    "build": "node profile/fetch.mjs && node profile/render.mjs",
+    "check": "node profile/check.mjs",
+    "preview": "node profile/preview.mjs"
+  },
+  "dependencies": {
+    "sharp": "0.35.6",
+    "simple-icons": "16.41.0",
+    "subset-font": "2.10.0"
+  }
+}
