@@ -29,6 +29,7 @@ query ProfileOverview($login: String!, $from: DateTime!, $to: DateTime!) {
       restrictedContributionsCount
       totalPullRequestContributions
       totalIssueContributions
+      totalPullRequestReviewContributions
       contributionCalendar {
         totalContributions
         weeks {
@@ -183,6 +184,12 @@ async function main() {
       stars,
       repos: user.repositories?.totalCount ?? 0,
       followers: user.followers?.totalCount ?? 0,
+    },
+    activityBreakdown: {
+      commits,
+      pullRequests: collection.totalPullRequestContributions ?? 0,
+      issues: collection.totalIssueContributions ?? 0,
+      reviews: collection.totalPullRequestReviewContributions ?? 0,
     },
     languages,
     calendar: {

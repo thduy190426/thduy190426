@@ -9,7 +9,11 @@ import { buildPortraitMatrix } from './lib/portrait.mjs';
 import {
   apportionLanguages,
   buildSampleGithubData,
+  computeActivityMix,
+  computeMonthlyTotals,
+  computeRecentDailyTrend,
   computeStreaks,
+  computeWeekdayTotals,
   createSeededRng,
 } from './lib/sampleData.mjs';
 import {
@@ -929,6 +933,489 @@ async function renderStreakCard(config, githubData, isSample, mode, buildFontCss
 }
 
 /* ============================================================================
+ * 6B. ACTIVITY TREND CARD (1280 x 324) — 30-day commit/activity curve + 12-month bars
+ * ============================================================================ */
+function buildMonotonePath(points, minY, maxY) {
+  if (points.length === 0) return '';
+  if (points.length === 1) return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+
+  const parts = [`M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`];
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const p0 = points[i];
+    const p1 = points[i + 1];
+    const midX = (p0.x + p1.x) / 2;
+    const c1y = Math.max(minY, Math.min(maxY, p0.y));
+    const c2y = Math.max(minY, Math.min(maxY, p1.y));
+    parts.push(
+      `C ${midX.toFixed(1)} ${c1y.toFixed(1)}, ${midX.toFixed(1)} ${c2y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`
+    );
+  }
+  return parts.join(' ');
+}
+
+async function renderActivityTrendCard(config, githubData, isSample, mode, buildFontCss) {
+  const W = 1280;
+  const H = 336;
+  const theme = config.colors[mode];
+  const isDark = mode === 'dark';
+  const weeks = githubData.calendar?.weeks || [];
+
+  const trend = computeRecentDailyTrend(weeks, 30);
+  const monthly = computeMonthlyTotals(weeks);
+
+  // Left panel: 30-day activity line & area graph
+  const plotX = 68;
+  const plotY = 124;
+  const plotW = 744;
+  const plotH = 152;
+  const bottomY = plotY + plotH;
+
+  const rawMax = Math.max(4, trend.peak.count);
+  const yMax = Math.ceil(rawMax / 2) * 2;
+  const yMid = Math.round(yMax / 2);
+
+  const lineColor = isDark ? theme.squares[4] : theme.squares[3];
+  const nodePeakStroke = isDark ? '#FFF3F3' : '#1E0B0C';
+
+  const days = trend.days;
+  const stepX = days.length > 1 ? plotW / (days.length - 1) : plotW;
+  const points = days.map((d, idx) => {
+    const x = plotX + idx * stepX;
+    const ratio = yMax > 0 ? d.count / yMax : 0;
+    const y = bottomY - ratio * plotH;
+    return { x, y, date: d.date, count: d.count, idx };
+  });
+
+  const curvePath = buildMonotonePath(points, plotY, bottomY);
+  const areaPath =
+    points.length > 0
+      ? `${curvePath} L ${points[points.length - 1].x.toFixed(1)} ${bottomY} L ${points[0].x.toFixed(1)} ${bottomY} Z`
+      : '';
+
+  // Y gridlines (0, mid, max)
+  const gridLines = [
+    { val: yMax, y: plotY },
+    { val: yMid, y: plotY + plotH / 2 },
+    { val: 0, y: bottomY },
+  ]
+    .map(
+      (g) =>
+        `<line x1="${plotX}" y1="${g.y}" x2="${plotX + plotW}" y2="${g.y}" stroke="${theme.border}" stroke-width="1" ${g.val > 0 ? 'stroke-dasharray="4 4"' : ''}/>` +
+        `<text x="${plotX - 10}" y="${g.y + 4}" text-anchor="end" font-size="10.5" fill="${theme.secondary}">${g.val}</text>`
+    )
+    .join('');
+
+  // X date labels every ~5-6 days
+  const xTickIndices =
+    days.length >= 6
+      ? [0, 6, 12, 18, 24, days.length - 1]
+      : days.map((_, i) => i);
+  const xTicks = [...new Set(xTickIndices)]
+    .map((i) => {
+      const p = points[i];
+      if (!p) return '';
+      const anchor = i === 0 ? 'start' : i === days.length - 1 ? 'end' : 'middle';
+      return `<text x="${p.x.toFixed(1)}" y="${bottomY + 20}" text-anchor="${anchor}" font-size="10.5" fill="${theme.secondary}">${escapeXml(formatShortDate(p.date))}</text>`;
+    })
+    .join('');
+
+  // Square data points along the 30-day curve
+  const nodesMarkup = points
+    .map((p) => {
+      const isPeak = p.idx === trend.peak.index && trend.peak.count > 0;
+      const sz = isPeak ? 9 : 6.4;
+      const delay = (0.15 + (p.idx / Math.max(1, points.length - 1)) * 1.45).toFixed(2);
+      const fill = isPeak ? theme.squares[4] : p.count > 0 ? lineColor : theme.squares[0];
+      const stroke = isPeak ? nodePeakStroke : theme.card;
+      return `<rect class="pt" x="${(p.x - sz / 2).toFixed(1)}" y="${(p.y - sz / 2).toFixed(1)}" width="${sz}" height="${sz}" rx="${isPeak ? '2.2' : '1.6'}" fill="${fill}" stroke="${stroke}" stroke-width="${isPeak ? '1.4' : '1'}" style="animation-delay:${delay}s"/>`;
+    })
+    .join('');
+
+  // Peak callout pill above the peak day (guaranteed clear gap below y=82 sub-header)
+  let peakCallout = '';
+  if (trend.peak.count > 0 && points[trend.peak.index]) {
+    const pp = points[trend.peak.index];
+    const label = `Peak ${trend.peak.count} · ${formatShortDate(trend.peak.date)}`;
+    const pillW = Math.round(label.length * 6.8 + 18);
+    const pillX = Math.max(plotX, Math.min(plotX + plotW - pillW, pp.x - pillW / 2));
+    const pillY = Math.max(94, Math.min(plotY - 28, pp.y - 30));
+    const delay = (0.3 + (pp.idx / Math.max(1, points.length - 1)) * 1.45).toFixed(2);
+    peakCallout = [
+      `<g class="peak-pill" style="animation-delay:${delay}s">`,
+      `<rect x="${pillX.toFixed(1)}" y="${pillY.toFixed(1)}" width="${pillW}" height="21" rx="5" fill="${theme.squares[0]}" stroke="${lineColor}" stroke-width="1"/>`,
+      `<text x="${(pillX + pillW / 2).toFixed(1)}" y="${(pillY + 14).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${theme.text}">${escapeXml(label)}</text>`,
+      `</g>`,
+    ].join('');
+  }
+
+  // Right panel: 12-month stacked square velocity columns
+  const mStartX = 870;
+  const mBaseY = bottomY;
+  const mMaxBlocks = 8;
+  const mBlkW = 22;
+  const mBlkH = 14;
+  const mGapY = 5;
+  const mPitchX = 32;
+  const mMax = Math.max(1, monthly.maxCount);
+
+  const monthBaseUses = [];
+  const monthActiveRects = [];
+  const monthLabels = [];
+
+  monthly.months.forEach((m, idx) => {
+    const cx = mStartX + idx * mPitchX;
+    const isPeakM = m.key === monthly.peakMonth.key && m.count > 0;
+    const filled =
+      m.count <= 0 ? 0 : Math.max(1, Math.min(mMaxBlocks, Math.round((m.count / mMax) * mMaxBlocks)));
+
+    for (let tier = 0; tier < mMaxBlocks; tier += 1) {
+      const by = mBaseY - (tier + 1) * (mBlkH + mGapY);
+      monthBaseUses.push(`<use href="#mb" x="${cx}" y="${by}"/>`);
+      if (tier < filled) {
+        const shadeIdx = isPeakM
+          ? Math.min(4, 2 + Math.floor((tier / Math.max(1, mMaxBlocks - 1)) * 2.5))
+          : Math.min(4, 1 + Math.floor((tier / Math.max(1, mMaxBlocks - 1)) * 3));
+        const delay = (0.2 + idx * 0.085 + tier * 0.045).toFixed(2);
+        monthActiveRects.push(
+          `<rect class="mblk" x="${cx}" y="${by}" width="${mBlkW}" height="${mBlkH}" rx="2.6" fill="${theme.squares[shadeIdx]}" style="animation-delay:${delay}s"/>`
+        );
+      }
+    }
+
+    monthLabels.push(
+      `<text x="${cx + mBlkW / 2}" y="${mBaseY + 20}" text-anchor="middle" font-size="10" font-weight="${isPeakM ? '700' : '400'}" fill="${isPeakM ? lineColor : theme.secondary}">${escapeXml(m.label)}</text>`
+    );
+  });
+
+  const css = `
+    .curve{stroke-dasharray:1000;stroke-dashoffset:0;animation:curveDraw 12s cubic-bezier(.25,.85,.3,1) infinite both;}
+    .area{opacity:1;animation:areaFade 12s ease-out infinite both;}
+    .pt,.mblk{transform-box:fill-box;transform-origin:center;}
+    .pt{opacity:1;transform:scale(1);animation:ptPop 12s cubic-bezier(.2,.9,.3,1) infinite both;}
+    .peak-pill{opacity:1;animation:pillShow 12s ease-out infinite both;}
+    .mblk{opacity:1;transform:translateY(0);animation:mDrop 12s cubic-bezier(.2,.9,.3,1) infinite both;}
+    @keyframes curveDraw{
+      0%{stroke-dashoffset:1000;}
+      16%{stroke-dashoffset:0;}
+      85%{stroke-dashoffset:0;}
+      92%{stroke-dashoffset:1000;}
+      100%{stroke-dashoffset:1000;}
+    }
+    @keyframes areaFade{
+      0%,6%{opacity:0;}
+      18%{opacity:1;}
+      85%{opacity:1;}
+      91%{opacity:0;}
+      100%{opacity:0;}
+    }
+    @keyframes ptPop{
+      0%{opacity:0;transform:scale(0.2);}
+      4%{opacity:1;transform:scale(1.2);}
+      7%{opacity:1;transform:scale(1);}
+      84%{opacity:1;transform:scale(1);}
+      90%{opacity:0;transform:scale(0.25);}
+      100%{opacity:0;transform:scale(0.2);}
+    }
+    @keyframes pillShow{
+      0%{opacity:0;transform:translateY(4px);}
+      6%{opacity:1;transform:translateY(0);}
+      84%{opacity:1;transform:translateY(0);}
+      90%{opacity:0;transform:translateY(4px);}
+      100%{opacity:0;transform:translateY(4px);}
+    }
+    @keyframes mDrop{
+      0%{opacity:0;transform:translateY(-14px);}
+      4.5%{opacity:1;transform:translateY(1px);}
+      7.5%{opacity:1;transform:translateY(0);}
+      84%{opacity:1;transform:translateY(0);}
+      90%{opacity:0;transform:translateY(6px);}
+      100%{opacity:0;transform:translateY(-14px);}
+    }
+  `;
+
+  const body = [
+    `<defs>`,
+    `<rect id="mb" width="${mBlkW}" height="${mBlkH}" rx="2.6"/>`,
+    `<linearGradient id="area-grad" x1="0" y1="0" x2="0" y2="1">`,
+    `<stop offset="0%" stop-color="${lineColor}" stop-opacity="${isDark ? '0.32' : '0.24'}"/>`,
+    `<stop offset="100%" stop-color="${lineColor}" stop-opacity="0.02"/>`,
+    `</linearGradient>`,
+    `</defs>`,
+    cardFrame(W, H, theme, 18),
+    sectionHeader(W, '06 / ACTIVITY GRAPH', '30-day commit curve & 12-month velocity', theme, {
+      isSample,
+    }),
+    // Left sub-header
+    `<text x="${plotX}" y="82" font-size="11" font-weight="700" letter-spacing="1" fill="${theme.secondary}">LAST 30 DAYS</text>`,
+    `<text x="${plotX + plotW}" y="82" text-anchor="end" font-size="11.5" fill="${theme.secondary}">${formatNumber(trend.total)} contributions · avg ${trend.avgPerDay.toFixed(1)}/day</text>`,
+    gridLines,
+    areaPath ? `<path class="area" d="${areaPath}" fill="url(#area-grad)"/>` : '',
+    curvePath
+      ? `<path class="curve" d="${curvePath}" pathLength="1000" fill="none" stroke="${lineColor}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
+      : '',
+    nodesMarkup,
+    peakCallout,
+    xTicks,
+    // Divider
+    `<line x1="844" y1="74" x2="844" y2="${H - 24}" stroke="${theme.border}" stroke-width="1"/>`,
+    // Right sub-header
+    `<text x="${mStartX}" y="82" font-size="11" font-weight="700" letter-spacing="1" fill="${theme.secondary}">12-MONTH VELOCITY</text>`,
+    `<text x="${W - 34}" y="82" text-anchor="end" font-size="11.5" fill="${theme.secondary}">Peak: ${escapeXml(monthly.peakMonth.label)} (${formatNumber(monthly.peakMonth.count)})</text>`,
+    `<g fill="${theme.squares[0]}" opacity="0.55">${monthBaseUses.join('')}</g>`,
+    `<g>${monthActiveRects.join('')}</g>`,
+    monthLabels.join(''),
+    `<text x="${plotX}" y="${H - 14}" font-size="10.5" fill="${theme.secondary}">Daily activity timeline built from GitHub contribution history</text>`,
+  ].join('');
+
+  return assembleSvg({
+    width: W,
+    height: H,
+    title: `Commit & Activity Graph — ${trend.total} contributions in last 30 days, peak month ${monthly.peakMonth.label}`,
+    css,
+    body,
+    buildFontCss,
+  });
+}
+
+/* ============================================================================
+ * 6C. WEEKLY RHYTHM CARD (630 x 324, Half Width) — Sun..Sat square bars
+ * ============================================================================ */
+async function renderWeeklyRhythmCard(config, githubData, isSample, mode, buildFontCss) {
+  const W = 630;
+  const H = 324;
+  const theme = config.colors[mode];
+  const isDark = mode === 'dark';
+  const weekly = computeWeekdayTotals(githubData.calendar?.weeks || []);
+
+  const startY = 82;
+  const rowGap = 30;
+  const barX = 82;
+  const sqCount = 20;
+  const sqSize = 15.5;
+  const sqPitch = 19.6;
+  const maxCount = Math.max(1, weekly.maxCount);
+  const accentText = theme.squares[isDark ? 4 : 3];
+
+  const baseUses = [];
+  const rowsMarkup = [];
+
+  weekly.rows.forEach((row, rIdx) => {
+    const y = startY + rIdx * rowGap;
+    const isBest = row.dow === weekly.busiest.dow && row.count > 0;
+    const filled =
+      row.count <= 0 ? 0 : Math.max(1, Math.min(sqCount, Math.round((row.count / maxCount) * sqCount)));
+
+    const filledSquares = [];
+    for (let c = 0; c < sqCount; c += 1) {
+      const sx = +(barX + c * sqPitch).toFixed(1);
+      baseUses.push(`<use href="#ws" x="${sx}" y="${y}"/>`);
+      if (c < filled) {
+        const shadeIdx = isBest
+          ? Math.min(4, 2 + Math.floor((c / Math.max(1, sqCount - 1)) * 2.5))
+          : Math.min(4, 1 + Math.floor((c / Math.max(1, sqCount - 1)) * 3.1));
+        const delay = (0.1 + rIdx * 0.085 + c * 0.028).toFixed(2);
+        filledSquares.push(
+          `<rect class="rsq" x="${sx}" y="${y}" width="${sqSize}" height="${sqSize}" rx="3" fill="${theme.squares[shadeIdx]}" style="animation-delay:${delay}s"/>`
+        );
+      }
+    }
+
+    rowsMarkup.push(
+      `<text x="34" y="${y + 12}" font-size="12.5" font-weight="700" fill="${isBest ? accentText : theme.secondary}">${escapeXml(row.label)}</text>`,
+      filledSquares.join(''),
+      `<text x="${W - 34}" y="${y + 12}" text-anchor="end" font-size="12" font-weight="${isBest ? '700' : '400'}" fill="${isBest ? theme.text : theme.secondary}">${escapeXml(formatNumber(row.count))} (${row.pct}%)</text>`
+    );
+  });
+
+  const css = `
+    .rsq{transform-box:fill-box;transform-origin:center;opacity:1;transform:scale(1);animation:rPop 12s cubic-bezier(.2,.9,.3,1) infinite both;}
+    @keyframes rPop{
+      0%{opacity:0;transform:scale(0.2);}
+      4%{opacity:1;transform:scale(1.12);}
+      7%{opacity:1;transform:scale(1);}
+      84%{opacity:1;transform:scale(1);}
+      90%{opacity:0;transform:scale(0.25);}
+      100%{opacity:0;transform:scale(0.2);}
+    }
+  `;
+
+  const footerText =
+    weekly.total > 0
+      ? `Most active: ${weekly.busiest.fullLabel} (${formatNumber(weekly.busiest.count)} · ${weekly.busiest.pct}%)`
+      : 'No recorded contributions in this period';
+
+  const body = [
+    `<defs><rect id="ws" width="${sqSize}" height="${sqSize}" rx="3"/></defs>`,
+    cardFrame(W, H, theme, 18),
+    sectionHeader(W, '07 / WEEKLY RHYTHM', 'By day of week', theme, { isSample }),
+    `<g fill="${theme.squares[0]}" opacity="0.65">${baseUses.join('')}</g>`,
+    rowsMarkup.join(''),
+    `<text x="34" y="${H - 16}" font-size="11" fill="${theme.secondary}">${escapeXml(footerText)}</text>`,
+  ].join('');
+
+  return assembleSvg({
+    width: W,
+    height: H,
+    title: `Weekly Activity Rhythm — ${footerText}`,
+    css,
+    body,
+    buildFontCss,
+  });
+}
+
+/* ============================================================================
+ * 6D. ACTIVITY MIX CARD (630 x 324, Half Width) — 4-axis radar + breakdown
+ * ============================================================================ */
+async function renderActivityMixCard(config, githubData, isSample, mode, buildFontCss) {
+  const W = 630;
+  const H = 324;
+  const theme = config.colors[mode];
+  const isDark = mode === 'dark';
+  const mix = computeActivityMix(githubData);
+
+  // Left half: 4-axis diamond radar chart
+  const cx = 156;
+  const cy = 184;
+  const R = 66;
+  const accentStroke = isDark ? theme.squares[4] : theme.squares[3];
+
+  const rings = [0.25, 0.5, 0.75, 1]
+    .map((scale) => {
+      const r = R * scale;
+      const pts = `${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`;
+      return `<polygon points="${pts}" fill="none" stroke="${theme.border}" stroke-width="1"/>`;
+    })
+    .join('');
+
+  const axes = [
+    `<line x1="${cx}" y1="${cy - R}" x2="${cx}" y2="${cy + R}" stroke="${theme.border}" stroke-width="1"/>`,
+    `<line x1="${cx - R}" y1="${cy}" x2="${cx + R}" y2="${cy}" stroke="${theme.border}" stroke-width="1"/>`,
+  ].join('');
+
+  // Order in computeActivityMix: [0]=Commits (top), [1]=Reviews (right), [2]=Issues (bottom), [3]=Pull Requests (left)
+  const dirs = [
+    { dx: 0, dy: -1, lx: cx, ly: cy - R - 11, anchor: 'middle', short: 'Commits' },
+    { dx: 1, dy: 0, lx: cx + R + 10, ly: cy + 4, anchor: 'start', short: 'Reviews' },
+    { dx: 0, dy: 1, lx: cx, ly: cy + R + 19, anchor: 'middle', short: 'Issues' },
+    { dx: -1, dy: 0, lx: cx - R - 10, ly: cy + 4, anchor: 'end', short: 'PRs' },
+  ];
+
+  const polyPoints = [];
+  const vertexRects = [];
+  const axisLabels = [];
+
+  mix.items.forEach((item, idx) => {
+    const dir = dirs[idx];
+    const ratio = item.radarRatio ?? 0.08;
+    const vx = cx + dir.dx * R * ratio;
+    const vy = cy + dir.dy * R * ratio;
+    polyPoints.push(`${vx.toFixed(1)},${vy.toFixed(1)}`);
+
+    const delay = (0.35 + idx * 0.14).toFixed(2);
+    vertexRects.push(
+      `<rect class="vtx" x="${(vx - 4.5).toFixed(1)}" y="${(vy - 4.5).toFixed(1)}" width="9" height="9" rx="2.2" fill="${accentStroke}" stroke="${theme.card}" stroke-width="1.5" style="animation-delay:${delay}s"/>`
+    );
+    axisLabels.push(
+      `<text x="${dir.lx}" y="${dir.ly}" text-anchor="${dir.anchor}" font-size="11" font-weight="700" fill="${theme.secondary}">${escapeXml(dir.short)}</text>`
+    );
+  });
+
+  // Right half: 4 breakdown rows with mini square progress bars
+  const listOrder = [0, 3, 2, 1]; // Display order: Commits, Pull Requests, Issues, Reviews
+  const rowColors = isDark
+    ? [theme.squares[4], theme.squares[3], theme.squares[2], '#B96366']
+    : [theme.squares[4], theme.squares[3], theme.squares[2], theme.squares[1]];
+
+  const listX = 332;
+  const listW = W - listX - 34;
+  const listStartY = 92;
+  const listRowGap = 51;
+  const miniCount = 18;
+  const miniPitch = 14.5;
+
+  const listMarkup = listOrder
+    .map((itemIdx, pos) => {
+      const item = mix.items[itemIdx];
+      const y = listStartY + pos * listRowGap;
+      const color = rowColors[pos];
+      const filled =
+        item.count <= 0 ? 0 : Math.max(1, Math.round((item.pct / 100) * miniCount));
+
+      const bars = Array.from({ length: miniCount }, (_, b) => {
+        const bx = +(listX + b * miniPitch).toFixed(1);
+        const by = y + 17;
+        const base = `<rect x="${bx}" y="${by}" width="11" height="8" rx="2" fill="${theme.squares[0]}"/>`;
+        if (b >= filled) return base;
+        const delay = (0.2 + pos * 0.16 + b * 0.03).toFixed(2);
+        return `${base}<rect class="bsq" x="${bx}" y="${by}" width="11" height="8" rx="2" fill="${color}" style="animation-delay:${delay}s"/>`;
+      }).join('');
+
+      return [
+        `<rect x="${listX}" y="${y}" width="11" height="11" rx="2.6" fill="${color}"/>`,
+        `<text x="${listX + 18}" y="${y + 10}" font-size="12.5" font-weight="700" fill="${theme.text}">${escapeXml(item.label)}</text>`,
+        `<text x="${listX + listW}" y="${y + 10}" text-anchor="end" font-size="12" font-weight="700" fill="${theme.secondary}">${escapeXml(formatNumber(item.count))} · ${item.pct}%</text>`,
+        bars,
+      ].join('');
+    })
+    .join('');
+
+  const css = `
+    .radar{transform-box:fill-box;transform-origin:center;opacity:1;transform:scale(1);animation:radarGrow 12s cubic-bezier(.2,.9,.3,1) infinite both;}
+    .vtx,.bsq{transform-box:fill-box;transform-origin:center;}
+    .vtx{opacity:1;transform:scale(1);animation:vtxPop 12s cubic-bezier(.2,.9,.3,1) infinite both;}
+    .bsq{opacity:1;transform:scale(1);animation:bPop 12s cubic-bezier(.2,.9,.3,1) infinite both;}
+    @keyframes radarGrow{
+      0%{opacity:0;transform:scale(0.15);}
+      10%{opacity:1;transform:scale(1.04);}
+      14%{opacity:1;transform:scale(1);}
+      85%{opacity:1;transform:scale(1);}
+      91%{opacity:0;transform:scale(0.2);}
+      100%{opacity:0;transform:scale(0.15);}
+    }
+    @keyframes vtxPop{
+      0%{opacity:0;transform:scale(0.2);}
+      5%{opacity:1;transform:scale(1.2);}
+      9%{opacity:1;transform:scale(1);}
+      85%{opacity:1;transform:scale(1);}
+      91%{opacity:0;transform:scale(0.2);}
+      100%{opacity:0;transform:scale(0.2);}
+    }
+    @keyframes bPop{
+      0%{opacity:0;transform:scale(0.2);}
+      4%{opacity:1;transform:scale(1.1);}
+      7%{opacity:1;transform:scale(1);}
+      84%{opacity:1;transform:scale(1);}
+      90%{opacity:0;transform:scale(0.25);}
+      100%{opacity:0;transform:scale(0.2);}
+    }
+  `;
+
+  const body = [
+    cardFrame(W, H, theme, 18),
+    sectionHeader(W, '08 / ACTIVITY MIX', 'Commits · PRs · Issues · Reviews', theme, {
+      isSample,
+    }),
+    rings,
+    axes,
+    `<polygon class="radar" points="${polyPoints.join(' ')}" fill="${accentStroke}" fill-opacity="${isDark ? '0.28' : '0.22'}" stroke="${accentStroke}" stroke-width="2.2" stroke-linejoin="round"/>`,
+    vertexRects.join(''),
+    axisLabels.join(''),
+    `<line x1="308" y1="74" x2="308" y2="${H - 36}" stroke="${theme.border}" stroke-width="1"/>`,
+    listMarkup,
+    `<text x="34" y="${H - 16}" font-size="11" fill="${theme.secondary}">Log-scaled radar · ${formatNumber(mix.total)} tracked contributions</text>`,
+  ].join('');
+
+  return assembleSvg({
+    width: W,
+    height: H,
+    title: `Activity Mix — ${mix.items.map((i) => `${i.label} ${i.pct}%`).join(', ')}`,
+    css,
+    body,
+    buildFontCss,
+  });
+}
+
+/* ============================================================================
  * 7A. PROJECTS HEADING CARD (1280 x 84)
  * ============================================================================ */
 async function renderProjectsHeadingCard(config, mode, buildFontCss) {
@@ -964,7 +1451,7 @@ async function renderProjectsHeadingCard(config, mode, buildFontCss) {
   const body = [
     cardFrame(W, H, theme, 16),
     `<rect x="34" y="34" width="14" height="14" rx="3.2" fill="${theme.squares[3]}"/>`,
-    `<text x="60" y="47" font-size="16" font-weight="700" letter-spacing="1.4" fill="${theme.text}">06 / PROJECTS</text>`,
+    `<text x="60" y="47" font-size="16" font-weight="700" letter-spacing="1.4" fill="${theme.text}">09 / PROJECTS</text>`,
     stripRects,
     `<text x="${W - 34}" y="46" text-anchor="end" font-size="12.5" fill="${theme.secondary}">${count} repositories · select a card to open</text>`,
   ].join('');
@@ -1295,6 +1782,15 @@ function buildReadme(config) {
     `</p>`,
     ``,
     `<p align="center">`,
+    `  ${pictureTag('activity-trend', `30-day commit and activity graph plus 12-month contribution velocity for @${config.username}`, '100%')}`,
+    `</p>`,
+    ``,
+    `<p align="center">`,
+    `  ${pictureTag('weekly-rhythm', `Contributions by day of week (Sunday to Saturday) for @${config.username}`, '49%')}`,
+    `  ${pictureTag('activity-mix', `Contribution breakdown radar across commits, pull requests, issues, and code reviews for @${config.username}`, '49%')}`,
+    `</p>`,
+    ``,
+    `<p align="center">`,
     `  ${pictureTag('projects-heading', `Featured projects by @${config.username}`, '100%')}`,
     `</p>`,
     ``,
@@ -1367,6 +1863,18 @@ async function main() {
     tasks.push({
       file: `streak-${mode}.svg`,
       promise: renderStreakCard(config, githubData, isSample, mode, buildFontCss),
+    });
+    tasks.push({
+      file: `activity-trend-${mode}.svg`,
+      promise: renderActivityTrendCard(config, githubData, isSample, mode, buildFontCss),
+    });
+    tasks.push({
+      file: `weekly-rhythm-${mode}.svg`,
+      promise: renderWeeklyRhythmCard(config, githubData, isSample, mode, buildFontCss),
+    });
+    tasks.push({
+      file: `activity-mix-${mode}.svg`,
+      promise: renderActivityMixCard(config, githubData, isSample, mode, buildFontCss),
     });
     tasks.push({
       file: `projects-heading-${mode}.svg`,

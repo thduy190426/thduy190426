@@ -87,6 +87,12 @@ export function buildSampleGithubData(username) {
       repos: 18,
       followers: 24,
     },
+    activityBreakdown: {
+      commits: 412,
+      pullRequests: 28,
+      issues: 19,
+      reviews: 12,
+    },
     languages: [
       { name: 'TypeScript', color: '#3178C6', size: 382000 },
       { name: 'JavaScript', color: '#F1E05A', size: 244000 },
@@ -207,4 +213,150 @@ export function apportionLanguages(rawLanguages, maxNamed = 5) {
   return exact
     .filter((e) => e.floorPct > 0)
     .map((e) => ({ name: e.name, pct: e.floorPct }));
+}
+
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAY_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+function flattenCalendarDays(weeks) {
+  const days = [];
+  for (const week of weeks || []) {
+    for (const day of week || []) {
+      if (day && day.date) {
+        days.push({ date: day.date, count: Math.max(0, Number(day.count) || 0) });
+      }
+    }
+  }
+  return days;
+}
+
+/**
+ * Extract the last N days of contribution activity for the 30-day trend curve.
+ */
+export function computeRecentDailyTrend(weeks, windowDays = 30) {
+  const all = flattenCalendarDays(weeks);
+  const recent = all.slice(-windowDays);
+  let total = 0;
+  let peak = { date: null, count: 0, index: 0 };
+
+  recent.forEach((d, idx) => {
+    total += d.count;
+    if (d.count >= peak.count) {
+      peak = { date: d.date, count: d.count, index: idx };
+    }
+  });
+
+  const avgPerDay = recent.length > 0 ? total / recent.length : 0;
+  return { days: recent, total, peak, avgPerDay };
+}
+
+/**
+ * Aggregate contribution counts by calendar month (rolling last 12 months).
+ */
+export function computeMonthlyTotals(weeks) {
+  const all = flattenCalendarDays(weeks);
+  const byMonth = new Map();
+
+  for (const day of all) {
+    const key = day.date.slice(0, 7); // YYYY-MM
+    const monthNum = Number(day.date.slice(5, 7));
+    if (!monthNum || monthNum < 1 || monthNum > 12) continue;
+    const entry = byMonth.get(key) ?? { key, label: MONTH_SHORT[monthNum - 1], count: 0 };
+    entry.count += day.count;
+    byMonth.set(key, entry);
+  }
+
+  const months = [...byMonth.values()].slice(-12);
+  let maxCount = 0;
+  let peakMonth = months[0] ?? { key: '', label: '—', count: 0 };
+  for (const m of months) {
+    if (m.count >= maxCount) {
+      maxCount = m.count;
+      peakMonth = m;
+    }
+  }
+
+  return { months, maxCount, peakMonth };
+}
+
+/**
+ * Aggregate contribution counts by day of week (Sun..Sat) using exact UTC dates.
+ */
+export function computeWeekdayTotals(weeks) {
+  const all = flattenCalendarDays(weeks);
+  const counts = Array(7).fill(0);
+
+  for (const day of all) {
+    const dt = new Date(`${day.date}T00:00:00Z`);
+    if (!Number.isNaN(dt.getTime())) {
+      counts[dt.getUTCDay()] += day.count;
+    }
+  }
+
+  const total = counts.reduce((sum, n) => sum + n, 0);
+  const maxCount = Math.max(0, ...counts);
+  const rows = counts.map((count, dow) => ({
+    dow,
+    label: DAY_SHORT[dow],
+    fullLabel: DAY_FULL[dow],
+    count,
+    pct: total > 0 ? Math.round((count / total) * 100) : 0,
+  }));
+
+  let busiest = rows[0];
+  for (const row of rows) {
+    if (row.count > busiest.count) busiest = row;
+  }
+
+  return { rows, total, maxCount, busiest };
+}
+
+/**
+ * Compute 4-axis contribution breakdown (Commits, Pull Requests, Issues, Code Reviews).
+ */
+export function computeActivityMix(githubData) {
+  const src = githubData?.activityBreakdown ?? {
+    commits: githubData?.stats?.commits ?? 0,
+    pullRequests: githubData?.stats?.pullRequests ?? 0,
+    issues: githubData?.stats?.issues ?? 0,
+    reviews: 0,
+  };
+
+  const items = [
+    { key: 'commits', label: 'Commits', count: Math.max(0, Number(src.commits) || 0) },
+    { key: 'reviews', label: 'Reviews', count: Math.max(0, Number(src.reviews) || 0) },
+    { key: 'issues', label: 'Issues', count: Math.max(0, Number(src.issues) || 0) },
+    { key: 'pullRequests', label: 'Pull Requests', count: Math.max(0, Number(src.pullRequests) || 0) },
+  ];
+
+  const total = items.reduce((sum, item) => sum + item.count, 0);
+  if (total === 0) {
+    return { items: items.map((i) => ({ ...i, pct: 0, share: 0 })), total: 0 };
+  }
+
+  const exact = items.map((item, idx) => {
+    const raw = (item.count / total) * 100;
+    const floorPct = Math.floor(raw);
+    return { idx, floorPct, frac: raw - floorPct };
+  });
+  let rem = 100 - exact.reduce((s, e) => s + e.floorPct, 0);
+  const byFrac = [...exact].sort((a, b) => b.frac - a.frac);
+  for (let i = 0; i < rem; i += 1) {
+    byFrac[i % byFrac.length].floorPct += 1;
+  }
+
+  const maxCount = Math.max(1, ...items.map((i) => i.count));
+  return {
+    total,
+    items: items.map((item, idx) => ({
+      ...item,
+      pct: exact[idx].floorPct,
+      // Log-assisted radar radius so smaller categories (PRs/Issues/Reviews) remain clearly visible alongside Commits
+      radarRatio:
+        item.count <= 0
+          ? 0.08
+          : Math.max(0.22, Math.min(1, Math.log10(item.count + 1) / Math.log10(maxCount + 1))),
+    })),
+  };
 }

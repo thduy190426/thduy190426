@@ -47,6 +47,27 @@
 
 <p align="center">
   <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="profile/cards/activity-trend-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="profile/cards/activity-trend-light.svg" />
+  <img src="profile/cards/activity-trend-light.svg" alt="30-day commit and activity graph plus 12-month contribution velocity for @thduy190426" width="100%" />
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="profile/cards/weekly-rhythm-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="profile/cards/weekly-rhythm-light.svg" />
+  <img src="profile/cards/weekly-rhythm-light.svg" alt="Contributions by day of week (Sunday to Saturday) for @thduy190426" width="49%" />
+  </picture>
+  <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="profile/cards/activity-mix-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="profile/cards/activity-mix-light.svg" />
+  <img src="profile/cards/activity-mix-light.svg" alt="Contribution breakdown radar across commits, pull requests, issues, and code reviews for @thduy190426" width="49%" />
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
   <source media="(prefers-color-scheme: dark)" srcset="profile/cards/projects-heading-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="profile/cards/projects-heading-light.svg" />
   <img src="profile/cards/projects-heading-light.svg" alt="Featured projects by @thduy190426" width="100%" />
