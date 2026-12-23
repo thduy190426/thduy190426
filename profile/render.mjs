@@ -153,7 +153,7 @@ async function renderHeaderCard(config, portraitMatrix, mode, buildFontCss) {
       const roll = rng();
       if (roll > 0.44) {
         const lvl = roll > 0.88 ? 3 : roll > 0.72 ? 2 : 1;
-        const colDelay = ((c / cols) * 0.9).toFixed(2);
+        const colDelay = ((c / cols) * 0.65).toFixed(2);
         randNoiseRects.push(
           `<rect class="rn" x="${x}" y="${y}" width="${gSize}" height="${gSize}" rx="2.6" fill="${theme.squares[lvl]}" style="animation-delay:${colDelay}s"/>`
         );
@@ -161,7 +161,7 @@ async function renderHeaderCard(config, portraitMatrix, mode, buildFontCss) {
 
       if (grid[r][c]) {
         const fill = r <= 4 ? namePrimary : nameAccent;
-        const colDelay = ((c / cols) * 1.1 + (r % 3) * 0.02).toFixed(2);
+        const colDelay = ((c / cols) * 0.85 + (r % 3) * 0.015).toFixed(2);
         nameRects.push(
           `<rect class="nm" x="${x}" y="${y}" width="${gSize}" height="${gSize}" rx="2.6" fill="${fill}" style="animation-delay:${colDelay}s"/>`
         );
@@ -186,7 +186,7 @@ async function renderHeaderCard(config, portraitMatrix, mode, buildFontCss) {
   // Location pin crisp square-styled line icon
   const pinIcon = `<g transform="translate(432, 317)" fill="none" stroke="${theme.squares[3]}" stroke-width="1.6"><path d="M7 1.5C4.2 1.5 2 3.7 2 6.5C2 10.2 7 14.5 7 14.5C7 14.5 12 10.2 12 6.5C12 3.7 9.8 1.5 7 1.5Z"/><rect x="5.4" y="4.9" width="3.2" height="3.2" rx="0.8" fill="${theme.squares[3]}" stroke="none"/></g>`;
 
-  const sheenColor = isDark ? '#FFFFFF' : '#FFF8F6';
+  const sheenColor = theme.sheen || (isDark ? '#FFFFFF' : '#F4FFF7');
   const sheenOpacity = isDark ? '0.68' : '0.72';
 
   const css = `
@@ -206,17 +206,17 @@ async function renderHeaderCard(config, portraitMatrix, mode, buildFontCss) {
     }
     @keyframes noiseWave{
       0%{opacity:0.9;transform:scale(1);}
-      8%{opacity:0.9;transform:scale(1);}
-      15%{opacity:0;transform:scale(0.4);}
+      6%{opacity:0.9;transform:scale(1);}
+      12%{opacity:0;transform:scale(0.4);}
       88%{opacity:0;transform:scale(0.4);}
       94%{opacity:0.9;transform:scale(1);}
       100%{opacity:0.9;transform:scale(1);}
     }
     @keyframes nameWave{
       0%{opacity:0;transform:scale(0.25);}
-      7%{opacity:0;transform:scale(0.25);}
-      12.5%{opacity:1;transform:scale(1.12);}
-      15.5%{opacity:1;transform:scale(1);}
+      5%{opacity:0;transform:scale(0.25);}
+      10%{opacity:1;transform:scale(1.12);}
+      13%{opacity:1;transform:scale(1);}
       85%{opacity:1;transform:scale(1);}
       90%{opacity:0;transform:scale(0.35);}
       100%{opacity:0;transform:scale(0.25);}
@@ -608,9 +608,10 @@ async function renderLanguagesCard(config, githubData, isSample, mode, buildFont
 
   // Distinct palette shades built from the accent scale so all 6 buckets read crisply
   const palette =
-    mode === 'dark'
-      ? [theme.squares[4], theme.squares[3], theme.squares[2], '#C96A6D', theme.squares[1], '#5A4749']
-      : [theme.squares[4], theme.squares[3], theme.squares[2], theme.squares[1], '#B8847D', '#D9C2BC'];
+    theme.languagePalette ||
+    (mode === 'dark'
+      ? [theme.squares[4], theme.squares[3], theme.squares[2], theme.secondary, theme.squares[1], theme.border]
+      : [theme.squares[4], theme.squares[3], theme.squares[2], theme.squares[1], theme.secondary, theme.border]);
 
   // Build flat array of 100 cells
   const cells = [];
@@ -758,8 +759,8 @@ async function renderStreakCard(config, githubData, isSample, mode, buildFontCss
   const activeRects = [];
   const streakHiRects = [];
 
-  const hiFill = mode === 'dark' ? '#FF7B7E' : '#9A0B10';
-  const hiStroke = mode === 'dark' ? '#FFD6D7' : '#1E0B0C';
+  const hiFill = theme.highlightFill || theme.squares[4];
+  const hiStroke = theme.highlightStroke || theme.text;
 
   weeks.forEach((week, col) => {
     const x = (gridX + col * pitch).toFixed(1);
@@ -975,7 +976,7 @@ async function renderActivityTrendCard(config, githubData, isSample, mode, build
   const yMid = Math.round(yMax / 2);
 
   const lineColor = isDark ? theme.squares[4] : theme.squares[3];
-  const nodePeakStroke = isDark ? '#FFF3F3' : '#1E0B0C';
+  const nodePeakStroke = theme.peakStroke || theme.text;
 
   const days = trend.days;
   const stepX = days.length > 1 ? plotW / (days.length - 1) : plotW;
@@ -1322,9 +1323,9 @@ async function renderActivityMixCard(config, githubData, isSample, mode, buildFo
 
   // Right half: 4 breakdown rows with mini square progress bars
   const listOrder = [0, 3, 2, 1]; // Display order: Commits, Pull Requests, Issues, Reviews
-  const rowColors = isDark
-    ? [theme.squares[4], theme.squares[3], theme.squares[2], '#B96366']
-    : [theme.squares[4], theme.squares[3], theme.squares[2], theme.squares[1]];
+  const rowColors =
+    theme.mixColors ||
+    [theme.squares[4], theme.squares[3], theme.squares[2], theme.squares[1]];
 
   const listX = 332;
   const listW = W - listX - 34;

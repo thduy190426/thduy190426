@@ -45,7 +45,7 @@ function buildPreviewHtml(readmeRaw) {
       --bar-border: #252932;
       --bar-text: #e6edf3;
       --bar-muted: #8b949e;
-      --accent: #e1141a;
+      --accent: #00ff41;
     }
     * { box-sizing: border-box; }
     body {
@@ -95,7 +95,7 @@ function buildPreviewHtml(readmeRaw) {
     .controls button.active {
       background: var(--accent);
       border-color: var(--accent);
-      color: #fff;
+      color: #07140b;
     }
     main {
       display: flex;

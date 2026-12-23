@@ -115,36 +115,48 @@
   ],
   "colors": {
     "light": {
-      "card": "#FBF3EC",
-      "border": "#EAD3CC",
-      "text": "#1E0B0C",
-      "secondary": "#7A5E5A",
-      "squares": ["#F1E2DD", "#F7C6BF", "#F08A80", "#E1141A", "#9A0B10"],
+      "card": "#F2FBF5",
+      "border": "#CBE6D4",
+      "text": "#071F10",
+      "secondary": "#2F523D",
+      "squares": ["#E0F2E6", "#9BFAB2", "#00FF41", "#008021", "#004F14"],
       "faceShades": [
-        "#F6D5CE",
-        "#F3B2A8",
-        "#EC847A",
-        "#E1141A",
-        "#B90E14",
-        "#84090E",
-        "#480508"
-      ]
+        "#CCFCD8",
+        "#7EF89B",
+        "#00FF41",
+        "#00B32E",
+        "#007D20",
+        "#005216",
+        "#072910"
+      ],
+      "sheen": "#F4FFF7",
+      "highlightFill": "#004F14",
+      "highlightStroke": "#071F10",
+      "peakStroke": "#071F10",
+      "languagePalette": ["#004F14", "#008021", "#00CC34", "#00FF41", "#6BA87E", "#B6D8C1"],
+      "mixColors": ["#004F14", "#008021", "#00CC34", "#6BA87E"]
     },
     "dark": {
-      "card": "#140A0B",
-      "border": "#2E1A1C",
-      "text": "#FBF3EC",
-      "secondary": "#A98F8B",
-      "squares": ["#24100F", "#5A0D12", "#9A1218", "#E1141A", "#FF5A5E"],
+      "card": "#060D08",
+      "border": "#173320",
+      "text": "#EBFCEE",
+      "secondary": "#82AD90",
+      "squares": ["#0B1810", "#0D421F", "#008727", "#00CC34", "#00FF41"],
       "faceShades": [
-        "#32070B",
-        "#5C0C12",
-        "#941219",
-        "#CF171E",
-        "#F24348",
-        "#FF7E82",
-        "#FFC4C6"
-      ]
+        "#154225",
+        "#146830",
+        "#009630",
+        "#00C639",
+        "#00FF41",
+        "#6BFF90",
+        "#C4FFD2"
+      ],
+      "sheen": "#FFFFFF",
+      "highlightFill": "#5CFF85",
+      "highlightStroke": "#DCFFE5",
+      "peakStroke": "#EBFCEE",
+      "languagePalette": ["#00FF41", "#00CC34", "#008727", "#489E63", "#0D421F", "#385241"],
+      "mixColors": ["#00FF41", "#00CC34", "#008727", "#489E63"]
     }
   }
 }
