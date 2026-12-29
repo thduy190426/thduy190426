@@ -8,6 +8,49 @@ const CARDS_DIR = resolve(ROOT, 'profile', 'cards');
 const README_PATH = resolve(ROOT, 'README.md');
 
 /**
+ * Compute responsive layout metrics for a card from its viewBox and README width %.
+ */
+export function inspectCardResponsive(file, svg, readme) {
+  const vbMatch = svg.match(/viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/);
+  const vbW = vbMatch ? Number(vbMatch[1]) : 1280;
+  const vbH = vbMatch ? Number(vbMatch[2]) : 0;
+
+  const fontSizes = [...svg.matchAll(/font-size="(\d+(?:\.\d+)?)"/g)].map((m) => Number(m[1]));
+  const minFont = fontSizes.length > 0 ? Math.min(...fontSizes) : 0;
+
+  const widthMatch = readme.match(
+    new RegExp(`src="profile/cards/${file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*width="([^"]+)"`)
+  );
+  const widthAttr = widthMatch ? widthMatch[1] : '100%';
+  const widthPct = widthAttr.endsWith('%') ? Number(widthAttr.slice(0, -1)) / 100 : 1;
+
+  // Render scales on GitHub Desktop (~896px), Tablet (~608px inner), and Mobile (~358px inner)
+  const scaleDesktop = (896 * widthPct) / vbW;
+  const scaleTablet = (608 * widthPct) / vbW;
+  const scaleMobile = (358 * widthPct) / vbW;
+
+  const pxDesktop = minFont * scaleDesktop;
+  const pxTablet = minFont * scaleTablet;
+  const pxMobile = minFont * scaleMobile;
+
+  let status = 'OK';
+  if (pxMobile < 5.5) status = 'Small on mobile (pinch/zoom)';
+  else if (pxMobile < 8) status = 'Compact on mobile';
+
+  return {
+    card: file.replace(/-light\.svg$/, ''),
+    vbW,
+    vbH,
+    widthAttr,
+    minFont,
+    pxDesktop: Number(pxDesktop.toFixed(1)),
+    pxTablet: Number(pxTablet.toFixed(1)),
+    pxMobile: Number(pxMobile.toFixed(1)),
+    status,
+  };
+}
+
+/**
  * Lightweight strict XML tag balance + attribute check (no external parser dependency).
  */
 function validateXmlWellFormed(svg, filename) {
@@ -16,19 +59,16 @@ function validateXmlWellFormed(svg, filename) {
     errors.push('Must start with <svg ...> and end with </svg>');
   }
 
-  // Strip <style> and <title> text bodies before tag-stack check
   const stripped = svg
     .replace(/<style>[\s\S]*?<\/style>/g, '<style/>')
     .replace(/<title>[\s\S]*?<\/title>/g, '<title/>')
     .replace(/<!--[\s\S]*?-->/g, '');
 
-  // Check unescaped ampersands outside valid entities
   const badAmp = stripped.match(/&(?!amp;|lt;|gt;|quot;|apos;|#\d+;|#x[0-9a-fA-F]+;)/g);
   if (badAmp) {
     errors.push(`Found ${badAmp.length} unescaped "&" character(s)`);
   }
 
-  // Tag balance check
   const tagRe = /<\/?([a-zA-Z][\w:-]*)(\s[^<>]*?)?(\/?)>/g;
   const stack = [];
   let m;
@@ -55,7 +95,6 @@ function validateXmlWellFormed(svg, filename) {
     errors.push(`Unclosed tag(s): ${stack.join(', ')}`);
   }
 
-  // GitHub SVG image compliance rules
   if (/<script\b/i.test(svg)) errors.push('Forbidden <script> tag found');
   if (/\son[a-z]+\s*=/i.test(svg)) errors.push('Forbidden inline event handler found');
   if (/:hover\b/i.test(svg)) errors.push('Forbidden :hover selector found');
@@ -82,16 +121,20 @@ async function main() {
     throw new Error('No SVG cards found in profile/cards/. Run `npm run render` first.');
   }
 
+  const readme = await readFile(README_PATH, 'utf8');
   const allErrors = [];
+  const responsiveRows = [];
   let totalBytes = 0;
 
   for (const file of files) {
     const content = await readFile(resolve(CARDS_DIR, file), 'utf8');
     totalBytes += Buffer.byteLength(content, 'utf8');
     allErrors.push(...validateXmlWellFormed(content, file));
+    if (file.endsWith('-light.svg')) {
+      responsiveRows.push(inspectCardResponsive(file, content, readme));
+    }
   }
 
-  // Verify light/dark symmetry
   const lightFiles = files.filter((f) => f.endsWith('-light.svg'));
   const darkFiles = files.filter((f) => f.endsWith('-dark.svg'));
   if (lightFiles.length !== darkFiles.length) {
@@ -104,18 +147,28 @@ async function main() {
     }
   }
 
-  // Verify README references all cards and every <img> has alt text
-  const readme = await readFile(README_PATH, 'utf8');
   for (const file of files) {
     if (!readme.includes(`profile/cards/${file}`)) {
       allErrors.push(`README.md does not reference profile/cards/${file}`);
     }
   }
+
   const imgTags = readme.match(/<img\b[^>]*>/g) || [];
   for (const tag of imgTags) {
     if (!/\balt="[^"]+"/i.test(tag)) {
       allErrors.push(`README.md <img> missing non-empty alt attribute: ${tag}`);
     }
+  }
+
+  // Ensure snake embed, searchable email text, and zero stray underline whitespace inside <a>
+  if (!readme.includes('output/snake-dark.svg') || !readme.includes('output/snake.svg')) {
+    allErrors.push('README.md missing light/dark contribution snake <picture> embed');
+  }
+  if (!readme.includes('<details>') || !readme.includes('duyhoangtran2006@gmail.com')) {
+    allErrors.push('README.md missing searchable <details> summary or plain-text email');
+  }
+  if (/\s+<\/a>/.test(readme)) {
+    allErrors.push('README.md contains whitespace before </a> (causes blue underline artifacts)');
   }
 
   if (allErrors.length > 0) {
@@ -129,9 +182,38 @@ async function main() {
       totalBytes / 1024
     ).toFixed(1)} KB total) are valid XML, GitHub-compliant, and linked in README.md.`
   );
+
+  // Responsive check matrix for 1280/640/320 cards across desktop, tablet, and mobile viewports
+  console.log('\nResponsive Check Matrix (rendered min font-size at GitHub widths):');
+  console.log(
+    'Card'.padEnd(20) +
+      'viewBox'.padEnd(11) +
+      'Width'.padEnd(8) +
+      'SVG min'.padEnd(9) +
+      '896px'.padEnd(8) +
+      '640px'.padEnd(8) +
+      '390px'.padEnd(8) +
+      'Note'
+  );
+  console.log('-'.repeat(94));
+  for (const r of responsiveRows) {
+    console.log(
+      r.card.padEnd(20) +
+        `${r.vbW}x${r.vbH}`.padEnd(11) +
+        r.widthAttr.padEnd(8) +
+        `${r.minFont}px`.padEnd(9) +
+        `${r.pxDesktop}px`.padEnd(8) +
+        `${r.pxTablet}px`.padEnd(8) +
+        `${r.pxMobile}px`.padEnd(8) +
+        r.status
+    );
+  }
 }
 
-main().catch((err) => {
-  console.error(err.message);
-  process.exit(1);
-});
+const isEntrypoint = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isEntrypoint) {
+  main().catch((err) => {
+    console.error(err.message);
+    process.exit(1);
+  });
+}

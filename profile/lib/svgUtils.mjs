@@ -142,12 +142,22 @@ export function extractTextBuckets(svgBody) {
   };
 }
 
-export async function assembleSvg({ width, height, title, css, body, buildFontCss }) {
+export async function assembleSvg({
+  width,
+  height,
+  title,
+  css,
+  body,
+  buildFontCss,
+  slotWidth = width,
+  offsetX = 0,
+}) {
   const buckets = extractTextBuckets(body);
   const fontCss = await buildFontCss(buckets);
+  const content = offsetX ? `<g transform="translate(${offsetX}, 0)">${body}</g>` : body;
 
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeXml(title)}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${slotWidth}" height="${height}" viewBox="0 0 ${slotWidth} ${height}" role="img" aria-label="${escapeXml(title)}">`,
     `<title>${escapeXml(title)}</title>`,
     `<style>`,
     fontCss,
@@ -155,7 +165,7 @@ export async function assembleSvg({ width, height, title, css, body, buildFontCs
     css,
     `@media(prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important;}.motion-only{opacity:0 !important;display:none !important;}}`,
     `</style>`,
-    body,
+    content,
     `</svg>`,
   ].join('\n');
 }

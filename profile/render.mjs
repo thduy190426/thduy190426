@@ -590,6 +590,8 @@ async function renderStatsCard(config, githubData, isSample, mode, buildFontCss)
   return assembleSvg({
     width: W,
     height: H,
+    slotWidth: 640,
+    offsetX: 0,
     title: `GitHub Stats — ${metrics.map((m) => `${m.label}: ${m.value}`).join(', ')}`,
     css,
     body,
@@ -711,6 +713,8 @@ async function renderLanguagesCard(config, githubData, isSample, mode, buildFont
   return assembleSvg({
     width: W,
     height: H,
+    slotWidth: 640,
+    offsetX: 10,
     title: `Top Languages — ${entries.map((e) => `${e.name} ${e.pct}%`).join(', ')}`,
     css,
     body,
@@ -1257,6 +1261,8 @@ async function renderWeeklyRhythmCard(config, githubData, isSample, mode, buildF
   return assembleSvg({
     width: W,
     height: H,
+    slotWidth: 640,
+    offsetX: 0,
     title: `Weekly Activity Rhythm — ${footerText}`,
     css,
     body,
@@ -1409,7 +1415,59 @@ async function renderActivityMixCard(config, githubData, isSample, mode, buildFo
   return assembleSvg({
     width: W,
     height: H,
+    slotWidth: 640,
+    offsetX: 10,
     title: `Activity Mix — ${mix.items.map((i) => `${i.label} ${i.pct}%`).join(', ')}`,
+    css,
+    body,
+    buildFontCss,
+  });
+}
+
+/* ============================================================================
+ * 6E. SNAKE HEADING CARD (1280 x 84)
+ * ============================================================================ */
+async function renderSnakeHeadingCard(config, mode, buildFontCss) {
+  const W = 1280;
+  const H = 84;
+  const theme = config.colors[mode];
+
+  const stripCount = 24;
+  const stripX = 412;
+  const stripY = 35;
+  const stripRects = Array.from({ length: stripCount }, (_, i) => {
+    const shade = theme.squares[1 + (i % 4)];
+    const delay = (i * 0.055).toFixed(2);
+    return [
+      `<rect x="${stripX + i * 18}" y="${stripY}" width="13" height="13" rx="3" fill="${theme.squares[0]}"/>`,
+      `<rect class="ssq" x="${stripX + i * 18}" y="${stripY}" width="13" height="13" rx="3" fill="${shade}" style="animation-delay:${delay}s"/>`,
+    ].join('');
+  }).join('');
+
+  const css = `
+    .ssq{transform-box:fill-box;transform-origin:center;opacity:1;transform:scale(1);animation:snakeStrip 12s cubic-bezier(.2,.9,.3,1) infinite both;}
+    @keyframes snakeStrip{
+      0%{opacity:0;transform:scale(0.25);}
+      4.5%{opacity:1;transform:scale(1.1);}
+      7.5%{opacity:1;transform:scale(1);}
+      85%{opacity:1;transform:scale(1);}
+      90%{opacity:0;transform:scale(0.3);}
+      100%{opacity:0;transform:scale(0.25);}
+    }
+  `;
+
+  const body = [
+    cardFrame(W, H, theme, 16),
+    `<rect x="34" y="34" width="14" height="14" rx="3.2" fill="${theme.squares[3]}"/>`,
+    `<text x="60" y="47" font-size="16" font-weight="700" letter-spacing="1.4" fill="${theme.text}">09 / CONTRIBUTION SNAKE</text>`,
+    stripRects,
+    `<text x="${W - 34}" y="46" text-anchor="end" font-size="12.5" fill="${theme.secondary}">#00FF41 · updated daily from output branch</text>`,
+  ].join('');
+
+  return assembleSvg({
+    width: W,
+    height: H,
+    title: 'Contribution Snake — Animated contribution graph path',
     css,
     body,
     buildFontCss,
@@ -1452,7 +1510,7 @@ async function renderProjectsHeadingCard(config, mode, buildFontCss) {
   const body = [
     cardFrame(W, H, theme, 16),
     `<rect x="34" y="34" width="14" height="14" rx="3.2" fill="${theme.squares[3]}"/>`,
-    `<text x="60" y="47" font-size="16" font-weight="700" letter-spacing="1.4" fill="${theme.text}">09 / PROJECTS</text>`,
+    `<text x="60" y="47" font-size="16" font-weight="700" letter-spacing="1.4" fill="${theme.text}">10 / PROJECTS</text>`,
     stripRects,
     `<text x="${W - 34}" y="46" text-anchor="end" font-size="12.5" fill="${theme.secondary}">${count} repositories · select a card to open</text>`,
   ].join('');
@@ -1558,6 +1616,8 @@ async function renderProjectCard(project, index, config, mode, buildFontCss) {
   return assembleSvg({
     width: W,
     height: H,
+    slotWidth: 640,
+    offsetX: index % 2 === 0 ? 0 : 10,
     title: `${project.name} — ${project.description} (${project.language})`,
     css,
     body,
@@ -1566,10 +1626,10 @@ async function renderProjectCard(project, index, config, mode, buildFontCss) {
 }
 
 /* ============================================================================
- * 8. LINK BUTTON CARDS (300 x 96) — Four small buttons with logos
+ * 8. LINK BUTTON CARDS (308 inside 320 slot = 1280 total, 16px even gaps)
  * ============================================================================ */
 async function renderLinkCard(link, index, config, mode, buildFontCss) {
-  const W = 300;
+  const W = 308;
   const H = 96;
   const theme = config.colors[mode];
   const iconColor = mode === 'dark' ? theme.squares[4] : theme.squares[3];
@@ -1634,6 +1694,8 @@ async function renderLinkCard(link, index, config, mode, buildFontCss) {
   return assembleSvg({
     width: W,
     height: H,
+    slotWidth: 320,
+    offsetX: index * 4,
     title: `${link.label} — ${link.handle}`,
     css,
     body,
@@ -1721,97 +1783,120 @@ async function renderFooterCard(config, mode, buildFontCss) {
  * README.md GENERATOR
  * ============================================================================ */
 function pictureTag(name, alt, width) {
-  return [
-    `<picture>`,
-    `<source media="(prefers-color-scheme: dark)" srcset="profile/cards/${name}-dark.svg" />`,
-    `<source media="(prefers-color-scheme: light)" srcset="profile/cards/${name}-light.svg" />`,
-    `<img src="profile/cards/${name}-light.svg" alt="${escapeXml(alt)}" width="${width}" />`,
-    `</picture>`,
-  ].join('\n  ');
+  return `<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/${name}-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="profile/cards/${name}-light.svg" /><img src="profile/cards/${name}-light.svg" alt="${escapeXml(alt)}" width="${width}" /></picture>`;
 }
 
 function linkedPicture(url, name, alt, width) {
-  return `<a href="${escapeXml(url)}">\n  ${pictureTag(name, alt, width)}\n</a>`;
+  return `<a href="${escapeXml(url)}">${pictureTag(name, alt, width)}</a>`;
+}
+
+function snakePictureTag(username) {
+  const darkUrl = `https://raw.githubusercontent.com/${username}/${username}/output/snake-dark.svg`;
+  const lightUrl = `https://raw.githubusercontent.com/${username}/${username}/output/snake.svg`;
+  const alt = `Animated contribution snake following @${username} GitHub activity`;
+  return `<picture><source media="(prefers-color-scheme: dark)" srcset="${darkUrl}" /><source media="(prefers-color-scheme: light)" srcset="${lightUrl}" /><img src="${lightUrl}" alt="${escapeXml(alt)}" width="100%" /></picture>`;
 }
 
 function buildReadme(config) {
   const projects = (config.projects || []).slice(0, 4);
   const links = (config.links || []).slice(0, 4);
+  const emailLink = links.find((l) => l.id === 'email' || String(l.url).startsWith('mailto:'));
+  const emailAddress = emailLink ? String(emailLink.url).replace(/^mailto:/, '') : '';
+  const portfolioUrl = 'https://n24dtcn021.w3spaces.com/';
+  const allReposUrl = `https://github.com/${config.username}?tab=repositories`;
 
+  // Flush slot math: 640*2 = 1280 (49.9% safe), 320*4 = 1280 (24.9% safe); zero whitespace inside rows prevents stray link underlines and mobile wrapping
   const projectRow1 = projects
     .slice(0, 2)
     .map((p, i) =>
-      linkedPicture(p.url, `project-${i + 1}`, `${p.name}: ${p.description} (${p.language})`, '49%')
+      linkedPicture(p.url, `project-${i + 1}`, `${p.name}: ${p.description} (${p.language})`, '49.9%')
     )
-    .join('\n');
+    .join('');
 
   const projectRow2 = projects
     .slice(2, 4)
     .map((p, i) =>
-      linkedPicture(p.url, `project-${i + 3}`, `${p.name}: ${p.description} (${p.language})`, '49%')
+      linkedPicture(p.url, `project-${i + 3}`, `${p.name}: ${p.description} (${p.language})`, '49.9%')
     )
-    .join('\n');
+    .join('');
 
   const linksRow = links
     .map((l) =>
-      linkedPicture(l.url, `link-${l.id}`, `${l.label} (${l.handle})`, '23%')
+      linkedPicture(l.url, `link-${l.id}`, `${l.label} (${l.handle})`, '24.9%')
     )
+    .join('');
+
+  const projectsTextList = projects
+    .map((p) => `- [${p.name}](${p.url}) (${p.language}): ${p.description}`)
     .join('\n');
+
+  const quickContacts = [
+    `<strong>${escapeXml(config.fullName)}</strong> (@${escapeXml(config.username)})`,
+    `<a href="${escapeXml(portfolioUrl)}">Portfolio</a>`,
+    `<a href="${escapeXml(allReposUrl)}">All Repositories</a>`,
+    ...links
+      .filter((l) => l.id !== 'github' && l.id !== 'email')
+      .map((l) => `<a href="${escapeXml(l.url)}">${escapeXml(l.label)}</a>`),
+    emailAddress ? `<a href="mailto:${escapeXml(emailAddress)}">${escapeXml(emailAddress)}</a>` : '',
+  ]
+    .filter(Boolean)
+    .join(' &middot; ');
 
   return [
     `<!-- Auto-generated by profile/render.mjs from profile/config.json. Edit profile/config.json instead. -->`,
     ``,
-    `<p align="center">`,
-    `  ${pictureTag('header', `${config.shortName} — ${config.role}, ${config.location}`, '100%')}`,
-    `</p>`,
+    `<p align="center">${pictureTag('header', `${config.shortName} — ${config.role}, ${config.location}`, '100%')}</p>`,
     ``,
-    `<p align="center">`,
-    `  ${pictureTag('about', `About ${config.fullName} presented as a git log graph`, '100%')}`,
-    `</p>`,
+    `<p align="center">${pictureTag('about', `About ${config.fullName} presented as a git log graph`, '100%')}</p>`,
     ``,
-    `<p align="center">`,
-    `  ${pictureTag('stack', `Tech stack: ${(config.stack || []).map((t) => t.name).join(', ')}`, '100%')}`,
-    `</p>`,
+    `<p align="center">${pictureTag('stack', `Tech stack: ${(config.stack || []).map((t) => t.name).join(', ')}`, '100%')}</p>`,
     ``,
-    `<p align="center">`,
-    `  ${pictureTag('stats', `GitHub stats for @${config.username}: commits, pull requests, issues, stars, and repositories`, '49%')}`,
-    `  ${pictureTag('languages', `Top programming languages for @${config.username} on a 10x10 percentage grid`, '49%')}`,
-    `</p>`,
+    `<p align="center">${pictureTag('stats', `GitHub stats for @${config.username}: commits, pull requests, issues, stars, and repositories`, '49.9%')}${pictureTag('languages', `Top programming languages for @${config.username} on a 10x10 percentage grid`, '49.9%')}</p>`,
     ``,
-    `<p align="center">`,
-    `  ${pictureTag('streak', `Past 12 months contribution calendar and longest streak for @${config.username}`, '100%')}`,
-    `</p>`,
+    `<p align="center">${pictureTag('streak', `Past 12 months contribution calendar and longest streak for @${config.username}`, '100%')}</p>`,
     ``,
-    `<p align="center">`,
-    `  ${pictureTag('activity-trend', `30-day commit and activity graph plus 12-month contribution velocity for @${config.username}`, '100%')}`,
-    `</p>`,
+    `<p align="center">${pictureTag('activity-trend', `30-day commit and activity graph plus 12-month contribution velocity for @${config.username}`, '100%')}</p>`,
     ``,
-    `<p align="center">`,
-    `  ${pictureTag('weekly-rhythm', `Contributions by day of week (Sunday to Saturday) for @${config.username}`, '49%')}`,
-    `  ${pictureTag('activity-mix', `Contribution breakdown radar across commits, pull requests, issues, and code reviews for @${config.username}`, '49%')}`,
-    `</p>`,
+    `<p align="center">${pictureTag('weekly-rhythm', `Contributions by day of week (Sunday to Saturday) for @${config.username}`, '49.9%')}${pictureTag('activity-mix', `Contribution breakdown radar across commits, pull requests, issues, and code reviews for @${config.username}`, '49.9%')}</p>`,
     ``,
-    `<p align="center">`,
-    `  ${pictureTag('projects-heading', `Featured projects by @${config.username}`, '100%')}`,
-    `</p>`,
+    `<p align="center">${pictureTag('snake-heading', `Contribution snake animation for @${config.username}`, '100%')}</p>`,
     ``,
-    `<p align="center">`,
-    projectRow1,
-    `</p>`,
+    `<p align="center">${snakePictureTag(config.username)}</p>`,
     ``,
-    `<p align="center">`,
-    projectRow2,
-    `</p>`,
+    `<p align="center">${pictureTag('projects-heading', `Featured projects by @${config.username}`, '100%')}</p>`,
     ``,
-    `<p align="center">`,
-    linksRow,
-    `</p>`,
+    `<p align="center">${projectRow1}</p>`,
     ``,
-    `<p align="center">`,
-    `  ${pictureTag('footer', `git push origin main — Everything up-to-date`, '100%')}`,
-    `</p>`,
+    `<p align="center">${projectRow2}</p>`,
     ``,
-  ].join('\n');
+    `<p align="center">${linksRow}</p>`,
+    ``,
+    `<p align="center">${pictureTag('footer', `git push origin main — Everything up-to-date`, '100%')}</p>`,
+    ``,
+    `<p align="center"><sub>${quickContacts}</sub></p>`,
+    ``,
+    `<details>`,
+    `<summary><strong>Plain-text profile summary (searchable / copy-paste)</strong></summary>`,
+    ``,
+    `- **Name:** ${config.fullName} (\`@${config.username}\`)`,
+    `- **Role:** ${config.role}`,
+    `- **Location:** ${config.location}`,
+    emailAddress ? `- **Email:** ${emailAddress}` : '',
+    `- **Portfolio:** ${portfolioUrl}`,
+    `- **GitHub Repositories:** ${allReposUrl}`,
+    `- **Tech Stack:** ${(config.stack || []).map((t) => t.name).join(', ')}`,
+    ``,
+    `**Featured Projects**`,
+    projectsTextList,
+    ``,
+    `**Links**`,
+    ...links.map((l) => `- ${l.label}: ${l.url}`),
+    ``,
+    `</details>`,
+    ``,
+  ]
+    .filter((line, i, arr) => !(line === '' && arr[i - 1] === ''))
+    .join('\n');
 }
 
 /* ============================================================================
@@ -1876,6 +1961,10 @@ async function main() {
     tasks.push({
       file: `activity-mix-${mode}.svg`,
       promise: renderActivityMixCard(config, githubData, isSample, mode, buildFontCss),
+    });
+    tasks.push({
+      file: `snake-heading-${mode}.svg`,
+      promise: renderSnakeHeadingCard(config, mode, buildFontCss),
     });
     tasks.push({
       file: `projects-heading-${mode}.svg`,

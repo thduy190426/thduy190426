@@ -76,11 +76,11 @@
     },
     {
       "id": "project-4",
-      "name": "thduy190426",
-      "url": "https://github.com/thduy190426/thduy190426",
-      "description": "Automated GitHub profile built from pure CSS-animated contribution-square SVG cards.",
-      "language": "JavaScript",
-      "tags": ["SVG", "Node.js", "Actions"]
+      "name": "ScheduleManagementApplication",
+      "url": "https://github.com/thduy190426/ScheduleManagementApplication",
+      "description": "Android app for managing schedules, tasks, reminders, analytics, and backups with offline SQLite storage.",
+      "language": "Java",
+      "tags": ["Android", "SQLite", "MVVM"]
     }
   ],
   "links": [
