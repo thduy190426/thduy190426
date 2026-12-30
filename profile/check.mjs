@@ -170,6 +170,14 @@ async function main() {
   if (/\s+<\/a>/.test(readme)) {
     allErrors.push('README.md contains whitespace before </a> (causes blue underline artifacts)');
   }
+  const footerLight = await readFile(resolve(CARDS_DIR, 'footer-light.svg'), 'utf8');
+  if (!/(Updated |Sample data)/.test(footerLight) || !footerLight.includes('every 2h')) {
+    allErrors.push('footer-light.svg missing freshness timestamp / refresh cadence label');
+  }
+  const snakeHeading = await readFile(resolve(CARDS_DIR, 'snake-heading-light.svg'), 'utf8');
+  if (!snakeHeading.includes('every 6h')) {
+    allErrors.push('snake-heading-light.svg does not match 6h snake refresh schedule');
+  }
 
   if (allErrors.length > 0) {
     console.error('SVG validation failed:');

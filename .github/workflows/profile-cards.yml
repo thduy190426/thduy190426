@@ -2,8 +2,8 @@ name: Update Profile Cards
 
 on:
   schedule:
-    # Run once daily at 00:30 UTC
-    - cron: '30 0 * * *'
+    # Refresh every 2 hours (off-peak minute 17 avoids queue spikes at :00/:30)
+    - cron: '17 */2 * * *'
   workflow_dispatch:
   push:
     branches:
@@ -11,6 +11,7 @@ on:
     paths:
       - 'profile/**'
       - '!profile/cards/**'
+      - '.github/workflows/profile-cards.yml'
       - 'package.json'
       - 'package-lock.json'
 

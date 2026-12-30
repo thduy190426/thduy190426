@@ -51,6 +51,19 @@ const LANGUAGE_DOT_COLORS = {
   Rust: '#DEA584',
 };
 
+function formatUpdatedStamp(githubData, isSample) {
+  if (isSample || !githubData?.fetchedAt) return 'Sample data';
+  const dt = new Date(githubData.fetchedAt);
+  if (Number.isNaN(dt.getTime())) return 'Live data';
+  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][
+    dt.getUTCMonth()
+  ];
+  const day = String(dt.getUTCDate()).padStart(2, '0');
+  const hh = String(dt.getUTCHours()).padStart(2, '0');
+  const mm = String(dt.getUTCMinutes()).padStart(2, '0');
+  return `Updated ${month} ${day}, ${hh}:${mm} UTC`;
+}
+
 function cardFrame(width, height, theme, radius = 18) {
   return `<rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="${radius}" fill="${theme.card}" stroke="${theme.border}" stroke-width="1"/>`;
 }
@@ -577,6 +590,7 @@ async function renderStatsCard(config, githubData, isSample, mode, buildFontCss)
     }
   `;
 
+  const statsStamp = formatUpdatedStamp(githubData, isSample);
   const body = [
     cardFrame(W, H, theme, 18),
     sectionHeader(W, '03 / STATS', `${formatNumber(stats.followers ?? 0)} followers`, theme, {
@@ -584,7 +598,7 @@ async function renderStatsCard(config, githubData, isSample, mode, buildFontCss)
     }),
     `<line x1="34" y1="${baseY + 2}" x2="${W - 34}" y2="${baseY + 2}" stroke="${theme.border}" stroke-width="1"/>`,
     towersMarkup,
-    `<text x="34" y="${H - 18}" font-size="11" fill="${theme.secondary}">Log scale · ${formatNumber(stats.followers ?? 0)} followers</text>`,
+    `<text x="34" y="${H - 18}" font-size="10.5" fill="${theme.secondary}">Log scale · 1y commits · all-time PRs/issues · ${escapeXml(statsStamp)}</text>`,
   ].join('');
 
   return assembleSvg({
@@ -1357,10 +1371,11 @@ async function renderActivityMixCard(config, githubData, isSample, mode, buildFo
         return `${base}<rect class="bsq" x="${bx}" y="${by}" width="11" height="8" rx="2" fill="${color}" style="animation-delay:${delay}s"/>`;
       }).join('');
 
+      const pctLabel = item.count > 0 && item.pct === 0 ? '&lt;1%' : `${item.pct}%`;
       return [
         `<rect x="${listX}" y="${y}" width="11" height="11" rx="2.6" fill="${color}"/>`,
         `<text x="${listX + 18}" y="${y + 10}" font-size="12.5" font-weight="700" fill="${theme.text}">${escapeXml(item.label)}</text>`,
-        `<text x="${listX + listW}" y="${y + 10}" text-anchor="end" font-size="12" font-weight="700" fill="${theme.secondary}">${escapeXml(formatNumber(item.count))} · ${item.pct}%</text>`,
+        `<text x="${listX + listW}" y="${y + 10}" text-anchor="end" font-size="12" font-weight="700" fill="${theme.secondary}">${escapeXml(formatNumber(item.count))} · ${pctLabel}</text>`,
         bars,
       ].join('');
     })
@@ -1397,9 +1412,19 @@ async function renderActivityMixCard(config, githubData, isSample, mode, buildFo
     }
   `;
 
+  const reposCreated = Math.max(0, Number(githubData?.activityBreakdown?.reposCreated) || 0);
+  const calendarTotal =
+    githubData?.activityBreakdown?.calendarTotal ??
+    githubData?.calendar?.totalContributions ??
+    mix.total + reposCreated;
+  const mixFooter =
+    reposCreated > 0
+      ? `Log-scaled radar · ${formatNumber(mix.total)} + ${formatNumber(reposCreated)} repos = ${formatNumber(calendarTotal)} total`
+      : `Log-scaled radar · ${formatNumber(mix.total)} tracked contributions`;
+
   const body = [
     cardFrame(W, H, theme, 18),
-    sectionHeader(W, '08 / ACTIVITY MIX', 'Commits · PRs · Issues · Reviews', theme, {
+    sectionHeader(W, '08 / ACTIVITY MIX', '12m breakdown · PRs, Issues, Reviews', theme, {
       isSample,
     }),
     rings,
@@ -1409,7 +1434,7 @@ async function renderActivityMixCard(config, githubData, isSample, mode, buildFo
     axisLabels.join(''),
     `<line x1="308" y1="74" x2="308" y2="${H - 36}" stroke="${theme.border}" stroke-width="1"/>`,
     listMarkup,
-    `<text x="34" y="${H - 16}" font-size="11" fill="${theme.secondary}">Log-scaled radar · ${formatNumber(mix.total)} tracked contributions</text>`,
+    `<text x="34" y="${H - 16}" font-size="10.5" fill="${theme.secondary}">${escapeXml(mixFooter)}</text>`,
   ].join('');
 
   return assembleSvg({
@@ -1461,7 +1486,7 @@ async function renderSnakeHeadingCard(config, mode, buildFontCss) {
     `<rect x="34" y="34" width="14" height="14" rx="3.2" fill="${theme.squares[3]}"/>`,
     `<text x="60" y="47" font-size="16" font-weight="700" letter-spacing="1.4" fill="${theme.text}">09 / CONTRIBUTION SNAKE</text>`,
     stripRects,
-    `<text x="${W - 34}" y="46" text-anchor="end" font-size="12.5" fill="${theme.secondary}">#00FF41 · updated daily from output branch</text>`,
+    `<text x="${W - 34}" y="46" text-anchor="end" font-size="12.5" fill="${theme.secondary}">#00FF41 · updated every 6h from output branch</text>`,
   ].join('');
 
   return assembleSvg({
@@ -1528,14 +1553,29 @@ async function renderProjectsHeadingCard(config, mode, buildFontCss) {
 /* ============================================================================
  * 7B. PROJECT CARD (630 x 236, Half Width) — Individual clickable repo card
  * ============================================================================ */
-async function renderProjectCard(project, index, config, mode, buildFontCss) {
+async function renderProjectCard(project, index, config, githubData, isSample, mode, buildFontCss) {
   const W = 630;
   const H = 236;
   const theme = config.colors[mode];
-  const langColor = LANGUAGE_DOT_COLORS[project.language] || theme.squares[3];
+  const liveMeta =
+    !isSample && githubData?.projectsMeta
+      ? githubData.projectsMeta[String(project.name || '').toLowerCase()]
+      : null;
+  const langName = liveMeta?.language || project.language;
+  const langColor = LANGUAGE_DOT_COLORS[langName] || theme.squares[3];
   const descLines = wrapLines(project.description, 66, 2);
   const tags = (project.tags || []).slice(0, 3);
   const duration = '12';
+
+  let metaBadge = '';
+  if (!isSample && githubData?.projectsMeta) {
+    const starsLabel = `${liveMeta?.stars ?? 0} ${(liveMeta?.stars ?? 0) === 1 ? 'star' : 'stars'}`;
+    const forksLabel = `${liveMeta?.forks ?? 0} ${(liveMeta?.forks ?? 0) === 1 ? 'fork' : 'forks'}`;
+    const metaLabel = liveMeta
+      ? `${starsLabel} · ${forksLabel}${liveMeta.pushedAt ? ` · ${formatShortDate(liveMeta.pushedAt)}` : ''}`
+      : 'Private repo';
+    metaBadge = `<text x="${W - 94}" y="35" text-anchor="end" font-size="11" fill="${theme.secondary}">${escapeXml(metaLabel)}</text>`;
+  }
 
   // Top decorative 8-square progress bar (signature contribution-graph detail)
   const topSquares = Array.from({ length: 8 }, (_, i) => {
@@ -1601,6 +1641,7 @@ async function renderProjectCard(project, index, config, mode, buildFontCss) {
   const body = [
     cardFrame(W, H, theme, 18),
     topSquares,
+    metaBadge,
     `<rect x="${W - 82}" y="20" width="48" height="24" rx="6" fill="${theme.squares[0]}" stroke="${theme.border}" stroke-width="1"/>`,
     `<text x="${W - 58}" y="36" text-anchor="middle" font-size="11.5" font-weight="700" fill="${theme.secondary}">${badgeNum} ↗</text>`,
     repoIcon,
@@ -1609,7 +1650,7 @@ async function renderProjectCard(project, index, config, mode, buildFontCss) {
     `<line x1="34" y1="164" x2="${W - 34}" y2="164" stroke="${theme.border}" stroke-width="1"/>`,
     // Language dot + name
     `<rect x="34" y="185" width="13" height="13" rx="3.2" fill="${langColor}"/>`,
-    `<text x="56" y="196.5" font-size="13" font-weight="700" fill="${theme.text}">${escapeXml(project.language)}</text>`,
+    `<text x="56" y="196.5" font-size="13" font-weight="700" fill="${theme.text}">${escapeXml(langName)}</text>`,
     tagMarkup,
   ].join('');
 
@@ -1618,7 +1659,7 @@ async function renderProjectCard(project, index, config, mode, buildFontCss) {
     height: H,
     slotWidth: 640,
     offsetX: index % 2 === 0 ? 0 : 10,
-    title: `${project.name} — ${project.description} (${project.language})`,
+    title: `${project.name} — ${project.description} (${langName})`,
     css,
     body,
     buildFontCss,
@@ -1706,10 +1747,11 @@ async function renderLinkCard(link, index, config, mode, buildFontCss) {
 /* ============================================================================
  * 9. FOOTER CARD (1280 x 116) — git push origin main -> bar -> Everything up-to-date
  * ============================================================================ */
-async function renderFooterCard(config, mode, buildFontCss) {
+async function renderFooterCard(config, githubData, isSample, mode, buildFontCss) {
   const W = 1280;
   const H = 116;
   const theme = config.colors[mode];
+  const updatedStamp = formatUpdatedStamp(githubData, isSample);
 
   const barCount = 30;
   const barX = 338;
@@ -1767,6 +1809,7 @@ async function renderFooterCard(config, mode, buildFontCss) {
     `<rect x="958" y="53" width="10" height="10" rx="2.4" fill="${accentText}"/>`,
     `<text x="978" y="63" font-size="14.5" font-weight="700" fill="${theme.text}">Everything up-to-date</text>`,
     `</g>`,
+    `<text x="${W - 38}" y="97" text-anchor="end" font-size="10.5" fill="${theme.secondary}">${escapeXml(updatedStamp)} · auto-refreshed every 2h</text>`,
   ].join('');
 
   return assembleSvg({
@@ -1797,9 +1840,10 @@ function snakePictureTag(username) {
   return `<picture><source media="(prefers-color-scheme: dark)" srcset="${darkUrl}" /><source media="(prefers-color-scheme: light)" srcset="${lightUrl}" /><img src="${lightUrl}" alt="${escapeXml(alt)}" width="100%" /></picture>`;
 }
 
-function buildReadme(config) {
+function buildReadme(config, githubData, isSample) {
   const projects = (config.projects || []).slice(0, 4);
   const links = (config.links || []).slice(0, 4);
+  const updatedStamp = formatUpdatedStamp(githubData, isSample);
   const emailLink = links.find((l) => l.id === 'email' || String(l.url).startsWith('mailto:'));
   const emailAddress = emailLink ? String(emailLink.url).replace(/^mailto:/, '') : '';
   const portfolioUrl = 'https://n24dtcn021.w3spaces.com/';
@@ -1884,6 +1928,7 @@ function buildReadme(config) {
     emailAddress ? `- **Email:** ${emailAddress}` : '',
     `- **Portfolio:** ${portfolioUrl}`,
     `- **GitHub Repositories:** ${allReposUrl}`,
+    `- **Stats refreshed:** every 2h by GitHub Actions (${updatedStamp})`,
     `- **Tech Stack:** ${(config.stack || []).map((t) => t.name).join(', ')}`,
     ``,
     `**Featured Projects**`,
@@ -1974,7 +2019,7 @@ async function main() {
     (config.projects || []).slice(0, 4).forEach((project, idx) => {
       tasks.push({
         file: `project-${idx + 1}-${mode}.svg`,
-        promise: renderProjectCard(project, idx, config, mode, buildFontCss),
+        promise: renderProjectCard(project, idx, config, githubData, isSample, mode, buildFontCss),
       });
     });
 
@@ -1987,7 +2032,7 @@ async function main() {
 
     tasks.push({
       file: `footer-${mode}.svg`,
-      promise: renderFooterCard(config, mode, buildFontCss),
+      promise: renderFooterCard(config, githubData, isSample, mode, buildFontCss),
     });
   }
 
@@ -1999,7 +2044,7 @@ async function main() {
     rendered.map(({ file, svg }) => writeFile(resolve(CARDS_DIR, file), `${svg}\n`, 'utf8'))
   );
 
-  const readme = buildReadme(config);
+  const readme = buildReadme(config, githubData, isSample);
   await writeFile(README_PATH, readme, 'utf8');
 
   console.log(

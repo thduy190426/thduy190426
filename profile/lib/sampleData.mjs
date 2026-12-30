@@ -78,6 +78,7 @@ export function buildSampleGithubData(username) {
 
   return {
     isSample: true,
+    fetchedAt: end.toISOString(),
     username,
     stats: {
       commits: 412,
@@ -86,13 +87,17 @@ export function buildSampleGithubData(username) {
       stars: 14,
       repos: 18,
       followers: 24,
+      following: 12,
     },
     activityBreakdown: {
       commits: 412,
       pullRequests: 28,
       issues: 19,
       reviews: 12,
+      reposCreated: 6,
+      calendarTotal: totalContributions,
     },
+    projectsMeta: {},
     languages: [
       { name: 'TypeScript', color: '#3178C6', size: 382000 },
       { name: 'JavaScript', color: '#F1E05A', size: 244000 },
