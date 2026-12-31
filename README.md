@@ -31,7 +31,7 @@
 <p align="center"><sub><strong>Tran Hoang Duy</strong> (@thduy190426) &middot; <a href="https://n24dtcn021.w3spaces.com/">Portfolio</a> &middot; <a href="https://github.com/thduy190426?tab=repositories">All Repositories</a> &middot; <a href="https://www.instagram.com/thduy.1904/">Instagram</a> &middot; <a href="https://www.linkedin.com/in/tranhoangduy2006/">LinkedIn</a> &middot; <a href="mailto:duyhoangtran2006@gmail.com">duyhoangtran2006@gmail.com</a></sub></p>
 
 <details>
-<summary><strong>Plain-text profile summary (searchable / copy-paste)</strong></summary>
+<summary><strong>Plain-text Profile Summary</summary>
 
 - **Name:** Tran Hoang Duy (`@thduy190426`)
 - **Role:** IT Student at PTIT · Full-Stack Developer
