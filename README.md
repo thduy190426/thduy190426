@@ -31,7 +31,7 @@
 <p align="center"><sub><strong>Tran Hoang Duy</strong> (@thduy190426) &middot; <a href="https://n24dtcn021.w3spaces.com/">Portfolio</a> &middot; <a href="https://github.com/thduy190426?tab=repositories">All Repositories</a> &middot; <a href="https://www.instagram.com/thduy.1904/">Instagram</a> &middot; <a href="https://www.linkedin.com/in/tranhoangduy2006/">LinkedIn</a> &middot; <a href="mailto:duyhoangtran2006@gmail.com">duyhoangtran2006@gmail.com</a></sub></p>
 
 <details>
-<summary><strong>Plain-text Profile Summary</summary>
+<summary><strong>Plain-text profile summary (searchable / copy-paste)</strong></summary>
 
 - **Name:** Tran Hoang Duy (`@thduy190426`)
 - **Role:** IT Student at PTIT · Full-Stack Developer
@@ -39,7 +39,7 @@
 - **Email:** duyhoangtran2006@gmail.com
 - **Portfolio:** https://n24dtcn021.w3spaces.com/
 - **GitHub Repositories:** https://github.com/thduy190426?tab=repositories
-- **Stats refreshed:** every 2h by GitHub Actions (Updated Dec 31, 01:05 UTC)
+- **Stats refreshed:** every 2h by GitHub Actions (Updated Dec 31, 09:30 UTC)
 - **Tech Stack:** C, C++, C#, Java, Python, JavaScript, TypeScript, HTML5, CSS3, React, Tailwind, Node.js, MySQL, Git, VS Code, Figma
 
 **Featured Projects**
